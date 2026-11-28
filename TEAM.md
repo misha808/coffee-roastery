@@ -36,3 +36,12 @@
 | **Данильчук Олександр** | `templates/api-demo.html` (форма, вибір обсмаження, передача токена в JS), скріншоти `lab-reports/img/api-demo-*.png` |
 
 Порядок: Наконечний пушить `TEAM.md` і звіт; Бондар і Данильчук роблять `git pull`, кожен у своїй гілці додає свої файли й відкриває pull request.
+
+
+# Лабораторна 07: unit та integration тести (pytest)
+
+| Учасник | Файли |
+|---------|-------|
+| **Наконечний Михайло** | `pytest.ini`, `tests/conftest.py`, `requirements.txt`, `.gitignore`, `.github/workflows/tests.yml`, `TESTING.md`, `README.md`, виправлення `get_page_args` у `routes/api/common.py` |
+| **Бондар Роман** | `tests/test_unit_validators.py`, `tests/test_unit_logic.py` (unit тести) |
+| **Данильчук Олександр** | `tests/test_integration_api.py`, `tests/test_integration_site.py` (integration тести), скріншоти `docs/pytest-run.png`, `docs/pytest-coverage.png` |

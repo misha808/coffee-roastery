@@ -196,8 +196,19 @@ def check_roast_exists(roast_id):
 
 def get_page_args(default_per_page=10, max_per_page=50):
     errors = {}
-    page = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', default_per_page, type=int)
+
+    def to_int(name, default):
+        # type=int у request.args.get() мовчки підставляє default для 'abc', тому розбираємо самі
+        raw = request.args.get(name)
+        if raw is None:
+            return default
+        try:
+            return int(raw)
+        except ValueError:
+            return None
+
+    page = to_int('page', 1)
+    per_page = to_int('per_page', default_per_page)
     if page is None or page < 1:
         errors['page'] = 'Має бути цілим числом ≥ 1'
     if per_page is None or not 1 <= per_page <= max_per_page:

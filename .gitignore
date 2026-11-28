@@ -2,3 +2,8 @@ __pycache__/
 .venv/
 db.sqlite
 *.pyc
+
+# тести та покриття
+.pytest_cache/
+.coverage
+htmlcov/

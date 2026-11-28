@@ -1,5 +1,13 @@
 # Roastery: інтернет-магазин крафтової кави (сайт + REST API)
 
+> [!NOTE]
+> 🔗 **[Звіт з Лабораторної роботи №06 (Frontend + Fetch API) знаходиться тут](lab-reports/lab06-report.md)**
+>
+> **Лабораторна робота 06: Інтеграція клієнтської частини з API (Fetch API)** 
+> Реалізовано асинхронну демонстраційну сторінку (`/api-demo`), яка дозволяє переглядати та додавати каву через REST API (`/api/v1/products`) без перезавантаження. Файли: `templates/api-demo.html` та `static/js/api-demo.js`.
+
+---
+
 Лабораторні роботи 04 (база даних) і 05 (REST API). Flask + SQLite.
 
 **Склад команди:** Наконечний Михайло, Бондар Роман, Данильчук Олександр. **Репозиторій:** https://github.com/misha808/coffee-roastery
@@ -24,7 +32,7 @@ python app.py                    # http://127.0.0.1:5000
 
 ## Технології
 
-Python 3, Flask 3, SQLite, **flasgger** (Swagger UI), `itsdangerous` (підписані токени), Postman / newman (тестування), `unittest` (автотести).
+Python 3, Flask 3, SQLite, **flasgger** (Swagger UI), `itsdangerous` (підписані токени), Postman / newman (тестування), `pytest` (автотести).
 
 ## Виконані рівні (лабораторна 05)
 
@@ -194,13 +202,15 @@ curl -X POST http://127.0.0.1:5000/api/v1/orders -H "Authorization: Bearer <toke
 |---|---|
 | ![успіх](docs/postman-success.png) | ![помилка](docs/postman-error.png) |
 
-### Автотести
+### Автотести (pytest)
 
-```bash
-python -m unittest -v
+```
+pip install -r requirements.txt
+pytest -v
+pytest --cov=app --cov=models --cov=routes --cov-report=term-missing
 ```
 
-28 тестів (на тимчасовій базі): вхід і токени, ролі (401/403), CRUD товарів і обсмажень, валідація, замовлення з промокодом, видимість чужих замовлень, версії v1/v2, пагінація, JSON для 404/405, доступність Swagger.
+167 тестів: unit (валідація, підрахунок знижки, токени, пагінація) та integration (API й сторінки сайту) на тимчасовій базі. Опис сценаріїв, покриття та висновки: [TESTING.md](TESTING.md).
 
 ## Документація API
 
@@ -229,7 +239,8 @@ Swagger UI: **http://127.0.0.1:5000/apidocs/** (специфікація в JSON
 │       ├── v2.py          # версія 2
 │       └── docs.py        # схеми Swagger
 ├── postman/               # колекція Postman
-├── tests/test_api.py      # автотести
+├── tests/                 # pytest: unit та integration тести (див. TESTING.md)
+├── pytest.ini TESTING.md  # налаштування pytest і опис тестів
 ├── docs/                  # скріншоти й лог прогону
 ├── templates/ static/     # вебсайт
 └── lab-reports/           # звіти до лабораторної 04
