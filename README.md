@@ -205,12 +205,21 @@ curl -X POST http://127.0.0.1:5000/api/v1/orders -H "Authorization: Bearer <toke
 ### Автотести (pytest)
 
 ```
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 pytest -v
 pytest --cov=app --cov=models --cov=routes --cov-report=term-missing
 ```
 
-167 тестів: unit (валідація, підрахунок знижки, токени, пагінація) та integration (API й сторінки сайту) на тимчасовій базі. Опис сценаріїв, покриття та висновки: [TESTING.md](TESTING.md).
+175 тестів (167 з лаб. 07 + 8 для /health і резервних копій): unit (валідація, підрахунок знижки, токени, пагінація) та integration (API й сторінки сайту) на тимчасовій базі. Опис сценаріїв, покриття та висновки: [TESTING.md](TESTING.md).
+
+## Запуск у Docker
+
+```
+copy .env.example .env      # Linux/macOS: cp .env.example .env
+docker compose up -d --build
+```
+
+Сайт: http://localhost:8080. Образ (багатоетапна збірка, gunicorn), Nginx, volume для SQLite, health check, режим розробки, резервні копії та troubleshooting: [DOCKER.md](DOCKER.md).
 
 ## Документація API
 

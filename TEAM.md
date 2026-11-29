@@ -45,3 +45,12 @@
 | **Наконечний Михайло** | `pytest.ini`, `tests/conftest.py`, `requirements.txt`, `.gitignore`, `.github/workflows/tests.yml`, `TESTING.md`, `README.md`, виправлення `get_page_args` у `routes/api/common.py` |
 | **Бондар Роман** | `tests/test_unit_validators.py`, `tests/test_unit_logic.py` (unit тести) |
 | **Данильчук Олександр** | `tests/test_integration_api.py`, `tests/test_integration_site.py` (integration тести), скріншоти `docs/pytest-run.png`, `docs/pytest-coverage.png` |
+
+
+# Лабораторна 08: контейнеризація (Docker)
+
+| Учасник | Файли |
+|---------|-------|
+| **Наконечний Михайло** | `app.py` (`/health`, `DATABASE_PATH`, запуск), `requirements.txt`, `requirements-dev.txt`, `tests/test_health.py`, `scripts/backup_db.py`, `.github/workflows/tests.yml`, `.gitignore`, `README.md`, `TESTING.md`, `TEAM.md` |
+| **Бондар Роман** | `Dockerfile`, `.dockerignore` |
+| **Данильчук Олександр** | `compose.yaml`, `compose.dev.yaml`, `nginx.conf`, `.env.example`, `DOCKER.md` |

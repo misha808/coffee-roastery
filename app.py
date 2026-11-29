@@ -1,5 +1,6 @@
 import os
 import re
+import sqlite3
 from datetime import datetime
 
 from flasgger import Swagger
@@ -14,7 +15,9 @@ from routes.api.docs import SWAGGER_CONFIG, SWAGGER_TEMPLATE
 app = Flask(__name__)
 app.json.ensure_ascii = False  # кирилиця в JSON-відповідях читається як є, а не як \uXXXX
 # Шлях до файлу БД зберігаємо в конфігурації (поруч з app.py, незалежно від поточної теки)
-app.config['DATABASE'] = os.environ.get('DATABASE', os.path.join(app.root_path, 'db.sqlite'))
+app.config['DATABASE'] = (os.environ.get('DATABASE_PATH') or os.environ.get('DATABASE')
+                          or os.path.join(app.root_path, 'db.sqlite'))
+os.makedirs(os.path.dirname(os.path.abspath(app.config['DATABASE'])), exist_ok=True)
 # Ключ підписує сесію (кошик, вхід). Для реального сайту задайте власний через змінну середовища SECRET_KEY.
 app.secret_key = os.environ.get('SECRET_KEY', 'dev-only-change-me')
 # Адміністратор, який створюється при першому запуску
@@ -86,6 +89,16 @@ def api_demo():
     token = make_token(session['user_id']) if 'user_id' in session else None
     return render_template('api-demo.html', api_token=token)
 
+@app.route('/health')
+def health():
+    """Перевірка працездатності для Docker health check: чи відповідає застосунок і чи доступна БД."""
+    try:
+        models.get_db().execute('SELECT 1').fetchone()
+    except sqlite3.Error as error:
+        return {'status': 'unhealthy', 'database': 'unavailable', 'error': str(error)}, 500
+    return {'status': 'healthy', 'database': 'connected'}, 200
+
+
 @app.errorhandler(HTTPException)
 def error_page(error):
     """Для адрес /api/... — JSON, для сайту — HTML-сторінка помилки."""
@@ -97,4 +110,8 @@ def error_page(error):
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # Локально: http://127.0.0.1:5000 з debug (як раніше). У контейнері замість цього працює gunicorn,
+    # а для режиму розробки в Docker (compose.dev.yaml) задаються FLASK_HOST=0.0.0.0 і FLASK_DEBUG=1.
+    app.run(host=os.environ.get('FLASK_HOST', '127.0.0.1'),
+            port=int(os.environ.get('PORT', 5000)),
+            debug=os.environ.get('FLASK_DEBUG', '1') == '1')
