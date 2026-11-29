@@ -1,0 +1,40 @@
+# Службове
+.git
+.gitignore
+.github
+.vscode
+.idea
+.DS_Store
+
+# Секрети й локальні дані (база даних живе у volume, а не в образі)
+.env
+.env.*
+!.env.example
+data/
+backups/
+db.sqlite
+*.sqlite
+*.db
+
+# Python-сміття
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.coverage
+htmlcov
+.venv
+venv
+env
+
+# Те, що не потрібне для запуску застосунку
+tests/
+docs/
+lab-reports/
+postman/
+*.md
+requirements-dev.txt
+pytest.ini
+Dockerfile
+compose*.yaml
+nginx.conf
