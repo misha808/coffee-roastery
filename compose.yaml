@@ -1,0 +1,66 @@
+# Робоче (production) середовище:  docker compose up -d --build
+# Сайт відкривається за адресою http://localhost:8080 (порт задається HTTP_PORT у .env)
+
+name: roastery
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"   # файл логу не більше 10 МБ
+    max-file: "3"     # зберігаємо 3 останні файли, старі видаляються
+
+services:
+  web:
+    build: .
+    image: roastery-web:latest
+    env_file:
+      - .env                       # SECRET_KEY, FLASK_DEBUG, ADMIN_* (див. .env.example)
+    environment:
+      DATABASE_PATH: /app/data/db.sqlite
+    volumes:
+      - sqlite_data:/app/data      # база даних переживає перезапуск і видалення контейнера
+    expose:
+      - "5000"                     # назовні не відкрито: доступ лише через nginx
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    logging: *default-logging
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./static:/app/static:ro
+    depends_on:
+      web:
+        condition: service_healthy  # nginx стартує, коли застосунок уже відповідає на /health
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Автоматичні копії бази раз на добу. Запускається окремо:
+  #   docker compose --profile backup up -d
+  backup:
+    build: .                       # той самий образ, що й у web (збірка бере кеш)
+    image: roastery-web:latest
+    profiles: ["backup"]
+    depends_on:
+      - web
+    environment:
+      DATABASE_PATH: /app/data/db.sqlite
+      BACKUP_DIR: /app/backups
+    volumes:
+      - sqlite_data:/app/data      # скрипт лише читає базу
+      - sqlite_backups:/app/backups
+    command: ["sh", "-c", "while true; do python scripts/backup_db.py --keep 7; sleep 86400; done"]
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  sqlite_data:
+  sqlite_backups:
