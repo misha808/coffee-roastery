@@ -13,7 +13,7 @@
             <td>
                 {% if u.id == session['user_id'] %}<span class="badge s-sent">{{ u.role }} (це ви)</span>
                 {% else %}
-                <form class="inline" action="{{ url_for('admin.set_role', user_id=u.id) }}" method="post">
+                <form class="inline" action="{{ url_for('admin.set_role', user_id=u.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <select name="role" aria-label="Роль {{ u.username }}">
                         <option value="client" {{ 'selected' if u.role == 'client' }}>client</option>
                         <option value="admin" {{ 'selected' if u.role == 'admin' }}>admin</option>

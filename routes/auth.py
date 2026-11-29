@@ -1,4 +1,5 @@
 """Реєстрація, вхід, вихід і захист маршрутів за ролями (рівень 3)."""
+import re
 import sqlite3
 from functools import wraps
 
@@ -6,8 +7,12 @@ from flask import (Blueprint, abort, flash, redirect, render_template,
                    request, session, url_for)
 
 import models
+from security import client_ip, login_limiter
 
 auth_bp = Blueprint('auth', __name__)
+
+# Той самий формат логіна, що й в API: літери (в т.ч. українські), цифри, крапка, дефіс, підкреслення
+USERNAME_PATTERN = re.compile(r'[\w.\-]+')
 
 
 def login_required(view):
@@ -58,6 +63,8 @@ def register():
         error = None
         if not 3 <= len(username) <= 30:
             error = 'Логін має містити від 3 до 30 символів.'
+        elif not USERNAME_PATTERN.fullmatch(username):
+            error = 'Логін може містити лише літери, цифри, крапку, дефіс і підкреслення.'
         elif len(password) < 6:
             error = 'Пароль має містити щонайменше 6 символів.'
         elif password != confirm:
@@ -79,10 +86,18 @@ def register():
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        user = models.authenticate(request.form.get('username', '').strip(), request.form.get('password', ''))
+        username = request.form.get('username', '').strip()
+        ip = client_ip()
+        wait = login_limiter.retry_after(ip, username)
+        if wait:
+            flash(f'Забагато невдалих спроб входу. Спробуйте через {-(-wait // 60)} хв.', 'error')
+            return render_template('login.html', username=username), 429
+        user = models.authenticate(username, request.form.get('password', ''))
         if user is None:
+            login_limiter.register_failure(ip, username)
             flash('Невірний логін або пароль.', 'error')
         else:
+            login_limiter.reset(ip, username)
             start_session(user)
             return redirect(safe_next(request.args.get('next')))
     return render_template('login.html', username=request.form.get('username', ''))

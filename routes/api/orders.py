@@ -197,7 +197,10 @@ def update_status(order_id):
     if status not in models.ORDER_STATUSES:
         raise ApiError(400, 'validation_error', 'Помилка валідації вхідних даних',
                        {'status': f'Допустимі значення: {", ".join(models.ORDER_STATUSES)}'})
-    models.update_order_status(order_id, status)
+    try:
+        models.update_order_status(order_id, status)
+    except models.OrderStatusError as error:
+        raise ApiError(409, 'invalid_status_transition', str(error))
     return jsonify(order_full(*models.get_order_details(order_id)))
 
 

@@ -3,7 +3,7 @@
 {% block title %}{{ 'Новий товар' if is_new else 'Редагування товару' }} — Адмін-панель{% endblock %}
 {% block heading %}{{ 'Новий товар' if is_new else 'Редагування товару' }}{% endblock %}
 {% block body %}
-<form class="panel stack form-narrow" method="post">
+<form class="panel stack form-narrow" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div><label for="name">Назва</label><input id="name" name="name" value="{{ product.name }}" required autofocus></div>
     <div><label for="description">Опис смаку</label><textarea id="description" name="description">{{ product.description }}</textarea></div>
     <div class="two">

@@ -15,7 +15,7 @@
             <td class="num">{{ r.products_count }}</td>
             <td class="num"><div class="inline end">
                 <a class="btn ghost small" href="{{ url_for('admin.edit_roast', roast_id=r.id) }}">Редагувати</a>
-                <form action="{{ url_for('admin.delete_roast', roast_id=r.id) }}" method="post" onsubmit="return confirm('Видалити обсмаження «{{ r.name }}»?')">
+                <form action="{{ url_for('admin.delete_roast', roast_id=r.id) }}" method="post" onsubmit="return confirm('Видалити обсмаження «{{ r.name }}»?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn danger" type="submit">Видалити</button></form>
             </div></td>
         </tr>

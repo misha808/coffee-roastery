@@ -58,6 +58,8 @@ graph LR
 | `SECRET_KEY` | `.env` | ключ підпису сесій. **Змініть** на випадковий: `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `FLASK_DEBUG` | `.env` | `0` у production, `1` лише для розробки |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `.env` | адмін створюється **один раз** при першому запуску з порожньою базою; пізніше зміна `.env` пароль не змінить |
+| `COOKIE_SECURE` | `.env` | `1` за HTTPS: cookie сесії ходить лише захищеним каналом; `0` для http://localhost |
+| `BEHIND_PROXY` | `compose.yaml` | `1`, бо застосунок стоїть за Nginx: справжня IP клієнта береться з `X-Forwarded-For` (інакше ліміт спроб входу бачив би всіх як одну адресу) |
 | `HTTP_PORT` | `.env` | порт на вашому комп'ютері (за замовчуванням 8080) |
 | `DATABASE_PATH` | `compose.yaml`, `Dockerfile` | шлях до бази всередині контейнера: `/app/data/db.sqlite` |
 | `BACKUP_DIR` | `Dockerfile`, `compose.yaml` | тека для копій: `/app/backups` |
@@ -144,6 +146,7 @@ docker compose start web
 | `nginx` не стартує, `web` має статус `unhealthy` | `docker compose logs web`: зазвичай це помилка в коді або відсутній пакет |
 | `ModuleNotFoundError` | пакета немає в `requirements.txt`; додайте і перезберіть: `docker compose build --no-cache` |
 | `unable to open database file` / `readonly database` | немає прав на запис у `/app/data`. Перевірте: `docker compose exec web ls -ld /app/data`; не підключайте bind mount без прав для uid 1000 |
+| У логах `Безпека: SECRET_KEY слабкий...` | у `.env` лишилися значення з `.env.example`. Застосунок працює, але змініть `SECRET_KEY` і `ADMIN_PASSWORD` на свої |
 | Після зміни `ADMIN_PASSWORD` пароль не змінився | адмін створюється лише у порожній базі. Змініть пароль через сайт або видаліть дані: `docker compose down -v` |
 | Дані «зникли» | ви виконали `docker compose down -v` (це видаляє volume) або змінили назву проєкту/теки |
 | Змінив код, а сайт старий | production-образ не підхоплює зміни: `docker compose up -d --build`; для розробки використовуйте `compose.dev.yaml` |
