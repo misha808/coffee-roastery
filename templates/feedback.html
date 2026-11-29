@@ -11,7 +11,7 @@
         </div>
         <div>
         {% if username %}
-            <form class="form-card" action="{{ url_for('feedback.add_feedback') }}" method="post">
+            <form class="form-card" action="{{ url_for('feedback.add_feedback') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div><label for="message">Ваш відгук</label>
                 <textarea id="message" name="message" required minlength="3" maxlength="1000" placeholder="Що ви думаєте про нашу каву?"></textarea></div>
                 <button class="btn" type="submit">Надіслати відгук</button>

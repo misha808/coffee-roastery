@@ -13,6 +13,7 @@ import pytest  # noqa: E402
 
 import models  # noqa: E402
 from app import app as flask_app  # noqa: E402
+from security import login_limiter  # noqa: E402
 
 ADMIN = {'username': 'admin', 'password': 'admin123'}
 
@@ -21,11 +22,13 @@ ADMIN = {'username': 'admin', 'password': 'admin123'}
 def app(tmp_path):
     """Застосунок із власною порожньою базою (нова тимчасова директорія для кожного тесту)."""
     old_db = flask_app.config['DATABASE']
-    flask_app.config.update(TESTING=True, DATABASE=str(tmp_path / 'test.sqlite'))
+    # CSRF вимкнено для більшості тестів (вони надсилають форми без токена); перевіряє його tests/test_security.py
+    flask_app.config.update(TESTING=True, DATABASE=str(tmp_path / 'test.sqlite'), CSRF_ENABLED=False)
+    login_limiter.clear()  # лічильники невдалих входів не переходять між тестами
     with flask_app.app_context():
         models.init_db()  # таблиці + адмін + демо-кава + промокод COFFEE10
     yield flask_app
-    flask_app.config['DATABASE'] = old_db
+    flask_app.config.update(DATABASE=old_db, CSRF_ENABLED=True)
 
 
 @pytest.fixture

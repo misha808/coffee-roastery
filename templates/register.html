@@ -2,7 +2,7 @@
 {% block title %}Реєстрація — Roastery{% endblock %}
 {% block content %}
 <div class="wrap auth">
-    <form class="form-card" method="post">
+    <form class="form-card" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <h1>Реєстрація</h1>
         <div><label for="username">Логін</label><input id="username" name="username" value="{{ username }}" minlength="3" maxlength="30" autocomplete="username" required autofocus></div>
         <div><label for="password">Пароль</label><input id="password" type="password" name="password" minlength="6" autocomplete="new-password" required></div>

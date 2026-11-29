@@ -3,7 +3,7 @@
 {% block title %}{{ 'Нове обсмаження' if is_new else 'Редагування обсмаження' }} — Адмін-панель{% endblock %}
 {% block heading %}{{ 'Нове обсмаження' if is_new else 'Редагування обсмаження' }}{% endblock %}
 {% block body %}
-<form class="panel stack form-narrow" method="post">
+<form class="panel stack form-narrow" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div><label for="name">Назва</label><input id="name" name="name" value="{{ roast.name }}" required autofocus></div>
     <div><label for="description">Опис</label><textarea id="description" name="description">{{ roast.description }}</textarea></div>
     <div><label for="color">Колір на сайті</label><input id="color" name="color" type="color" value="{{ roast.color }}" class="color-input"></div>

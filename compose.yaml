@@ -17,6 +17,7 @@ services:
       - .env                       # SECRET_KEY, FLASK_DEBUG, ADMIN_* (див. .env.example)
     environment:
       DATABASE_PATH: /app/data/db.sqlite
+      BEHIND_PROXY: "1"            # справжню IP клієнта беремо з X-Forwarded-For від nginx (потрібно для ліміту спроб входу)
     volumes:
       - sqlite_data:/app/data      # база даних переживає перезапуск і видалення контейнера
     expose:

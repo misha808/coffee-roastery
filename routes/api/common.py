@@ -12,12 +12,12 @@ TOKEN_MAX_AGE = 60 * 60 * 24  # токен діє 24 години
 
 ERROR_CODES = {
     400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 'not_found',
-    405: 'method_not_allowed', 409: 'conflict', 415: 'unsupported_media_type', 500: 'server_error',
+    405: 'method_not_allowed', 409: 'conflict', 415: 'unsupported_media_type', 429: 'too_many_requests', 500: 'server_error',
 }
 ERROR_MESSAGES = {
     400: 'Некоректний запит', 401: 'Потрібна авторизація', 403: 'Недостатньо прав',
     404: 'Ресурс не знайдено', 405: 'Метод не дозволений для цього ресурсу',
-    415: 'Очікується JSON (Content-Type: application/json)', 500: 'Внутрішня помилка сервера',
+    415: 'Очікується JSON (Content-Type: application/json)', 429: 'Забагато запитів', 500: 'Внутрішня помилка сервера',
 }
 
 

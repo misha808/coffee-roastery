@@ -20,12 +20,14 @@
 </section>
 <section class="panel">
     <h2>Керування</h2>
-    <form class="inline" action="{{ url_for('admin.update_order', order_id=order.id) }}" method="post">
-        <select name="status" aria-label="Статус">{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if order.status == s }}>{{ s }}</option>{% endfor %}</select>
-        <button class="btn" type="submit">Змінити статус</button>
+    <form class="inline" action="{{ url_for('admin.update_order', order_id=order.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% set options = status_options(order.status) %}
+        <select name="status" aria-label="Статус" {{ 'disabled' if options|length == 1 }}>{% for s in options %}<option value="{{ s }}" {{ 'selected' if order.status == s }}>{{ s }}</option>{% endfor %}</select>
+        <button class="btn" type="submit" {{ 'disabled' if options|length == 1 }}>Змінити статус</button>
+        {% if options|length == 1 %}<span class="muted">Кінцевий статус, зміна неможлива.</span>{% endif %}
     </form>
     <form action="{{ url_for('admin.delete_order', order_id=order.id) }}" method="post" style="margin-top:16px"
-          onsubmit="return confirm('Видалити замовлення №{{ order.id }}?')">
+          onsubmit="return confirm('Видалити замовлення №{{ order.id }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn danger" type="submit">Видалити замовлення</button>
     </form>
 </section>

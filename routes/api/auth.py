@@ -4,6 +4,7 @@ import sqlite3
 from flask import g, jsonify
 
 import models
+from security import client_ip, login_limiter
 from . import api_v1
 from .common import (TOKEN_MAX_AGE, ApiError, created, json_body, make_token,
                      token_required, user_dict, validate)
@@ -82,9 +83,16 @@ def login():
     """
     raw = json_body()
     data = validate(raw, {'username': {'type': 'str', 'min': 1}, 'password': {'type': 'str', 'min': 1, 'strip': False}})
+    ip = client_ip()
+    wait = login_limiter.retry_after(ip, data['username'])
+    if wait:
+        raise ApiError(429, 'too_many_attempts', f'Забагато невдалих спроб входу. Спробуйте через {wait} с',
+                       headers={'Retry-After': str(wait)})
     user = models.authenticate(data['username'], data['password'])
     if user is None:
+        login_limiter.register_failure(ip, data['username'])
         raise ApiError(401, 'invalid_credentials', 'Невірний логін або пароль')
+    login_limiter.reset(ip, data['username'])
     return jsonify({'token': make_token(user['id']), 'token_type': 'Bearer',
                     'expires_in': TOKEN_MAX_AGE, 'user': user_dict(user)})
 
