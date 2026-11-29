@@ -13,7 +13,25 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 # Допустимі статуси замовлення. Перший використовується для нових замовлень.
 ORDER_STATUSES = ['Нове', 'Оплачено', 'В обробці', 'Відправлено', 'Доставлено', 'Скасовано']
+# Дозволені переходи між статусами. «Доставлено» й «Скасовано» кінцеві: після них статус не змінюється
+ORDER_TRANSITIONS = {
+    'Нове': ['Оплачено', 'В обробці', 'Скасовано'],
+    'Оплачено': ['В обробці', 'Скасовано'],
+    'В обробці': ['Відправлено', 'Скасовано'],
+    'Відправлено': ['Доставлено'],
+    'Доставлено': [],
+    'Скасовано': [],
+}
 ROLES = ['client', 'admin']
+
+
+class OrderStatusError(ValueError):
+    """Недопустимий статус або перехід між статусами замовлення."""
+
+
+def status_options(current):
+    """Статуси, які можна обрати для замовлення: поточний і дозволені наступні."""
+    return [current] + ORDER_TRANSITIONS.get(current, [])
 
 # Дозволені варіанти сортування каталогу. У SQL підставляється лише значення з цього
 # словника (ключ приходить від користувача, але сам текст SQL — наш), тому це безпечно.
@@ -22,6 +40,7 @@ PRODUCT_SORTS = {
     'price_asc': 'p.price ASC',
     'price_desc': 'p.price DESC',
     'name': 'p.name COLLATE NOCASE ASC',
+    'rating': 'avg_rating IS NULL, avg_rating DESC, ratings_count DESC',
 }
 
 SCHEMA = """
@@ -92,6 +111,27 @@ CREATE TABLE IF NOT EXISTS order_items (
     unit_price REAL NOT NULL,
     FOREIGN KEY (order_id)   REFERENCES orders (id)   ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE RESTRICT
+);
+
+-- Крок 3 (lab09): «Обране» і оцінки товарів. Складений первинний ключ не дає
+-- додати той самий товар в обране або оцінити його двічі.
+CREATE TABLE IF NOT EXISTS favorites (
+    user_id    INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, product_id),
+    FOREIGN KEY (user_id)    REFERENCES users (id)    ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS ratings (
+    user_id    INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    stars      INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, product_id),
+    FOREIGN KEY (user_id)    REFERENCES users (id)    ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
 );
 """
 
@@ -259,7 +299,9 @@ def delete_roast(roast_id):
 # ------------------------------------------------------------------- товари
 
 PRODUCT_SELECT = (
-    'SELECT p.*, r.name AS roast_name, r.color AS roast_color '
+    'SELECT p.*, r.name AS roast_name, r.color AS roast_color, '
+    '(SELECT ROUND(AVG(stars), 1) FROM ratings WHERE product_id = p.id) AS avg_rating, '
+    '(SELECT COUNT(*) FROM ratings WHERE product_id = p.id) AS ratings_count '
     'FROM products p JOIN roast_levels r ON r.id = p.roast_id '
 )
 
@@ -449,8 +491,16 @@ def get_order_details(order_id):
 
 def update_order_status(order_id, status):
     if status not in ORDER_STATUSES:
-        raise ValueError(f'Невідомий статус: {status}')
+        raise OrderStatusError(f'Невідомий статус: {status}')
     db = get_db()
+    row = db.execute('SELECT status FROM orders WHERE id = ?', (order_id,)).fetchone()
+    if row is None:
+        raise OrderStatusError('Замовлення не знайдено')
+    current = row['status']
+    if status == current:
+        return  # нічого не змінюється
+    if status not in ORDER_TRANSITIONS[current]:
+        raise OrderStatusError(f'Не можна змінити статус «{current}» на «{status}»')
     with db:
         db.execute('UPDATE orders SET status = ? WHERE id = ?', (status, order_id))
 
@@ -475,3 +525,198 @@ def get_stats():
             "SELECT COALESCE(SUM(total_price), 0) FROM orders WHERE status != 'Скасовано'"
         ).fetchone()[0],
     }
+
+
+# ============================================================ крок 3 (lab09)
+
+MIN_PASSWORD_LENGTH = 6
+# Клієнт може скасувати замовлення лише доти, поки воно не передане в роботу
+CLIENT_CANCELLABLE = ('Нове', 'Оплачено')
+
+
+class AccountError(ValueError):
+    """Помилка дії користувача (неправильний пароль, чуже замовлення, заборонена оцінка...)."""
+
+
+# ------------------------------------------------------- профіль і пароль
+
+def get_profile(user_id):
+    """Дані профілю: користувач + кількість замовлень + сума витрат (без скасованих)."""
+    db = get_db()
+    user = db.execute('SELECT id, username, role, created_at FROM users WHERE id = ?', (user_id,)).fetchone()
+    if user is None:
+        return None
+    totals = db.execute(
+        "SELECT COUNT(*) AS orders_count, "
+        "COALESCE(SUM(CASE WHEN status != 'Скасовано' THEN total_price END), 0) AS spent "
+        'FROM orders WHERE user_id = ?', (user_id,)
+    ).fetchone()
+    return {
+        'id': user['id'], 'username': user['username'], 'role': user['role'],
+        'created_at': user['created_at'],
+        'orders_count': totals['orders_count'], 'spent': totals['spent'],
+        'favorites_count': db.execute('SELECT COUNT(*) FROM favorites WHERE user_id = ?', (user_id,)).fetchone()[0],
+        'ratings_count': db.execute('SELECT COUNT(*) FROM ratings WHERE user_id = ?', (user_id,)).fetchone()[0],
+    }
+
+
+def change_password(user_id, old_password, new_password, confirm):
+    """Змінює пароль після перевірки старого. Кидає AccountError з текстом для користувача."""
+    user = get_user(user_id)
+    if user is None or not check_password_hash(user['password_hash'], old_password or ''):
+        raise AccountError('Поточний пароль введено неправильно.')
+    if len(new_password or '') < MIN_PASSWORD_LENGTH:
+        raise AccountError(f'Новий пароль має містити щонайменше {MIN_PASSWORD_LENGTH} символів.')
+    if new_password != confirm:
+        raise AccountError('Новий пароль і підтвердження не збігаються.')
+    if new_password == old_password:
+        raise AccountError('Новий пароль має відрізнятися від поточного.')
+    db = get_db()
+    with db:
+        db.execute('UPDATE users SET password_hash = ? WHERE id = ?',
+                   (generate_password_hash(new_password, method='pbkdf2:sha256'), user_id))
+
+
+# ------------------------------------------------ скасування замовлення клієнтом
+
+def cancel_order_by_client(order_id, user_id):
+    """Клієнт скасовує власне замовлення, поки воно «Нове» або «Оплачено».
+    Чуже або неіснуюче замовлення поводиться однаково (AccountError), щоб не розкривати його існування."""
+    db = get_db()
+    row = db.execute('SELECT user_id, status FROM orders WHERE id = ?', (order_id,)).fetchone()
+    if row is None or row['user_id'] != user_id:
+        raise AccountError('Замовлення не знайдено.')
+    if row['status'] not in CLIENT_CANCELLABLE:
+        raise AccountError(f'Замовлення зі статусом «{row["status"]}» уже не можна скасувати. '
+                           'Зверніться до магазину.')
+    update_order_status(order_id, 'Скасовано')  # ще раз перевіряє таблицю переходів
+
+
+def can_client_cancel(order):
+    return order is not None and order['status'] in CLIENT_CANCELLABLE
+
+
+# ------------------------------------------------------------------- обране
+
+def get_favorite_ids(user_id):
+    rows = get_db().execute('SELECT product_id FROM favorites WHERE user_id = ?', (user_id,)).fetchall()
+    return {r['product_id'] for r in rows}
+
+
+def get_favorites(user_id):
+    return get_db().execute(
+        PRODUCT_SELECT + 'JOIN favorites f ON f.product_id = p.id WHERE f.user_id = ? ORDER BY f.created_at DESC, p.id DESC',
+        (user_id,),
+    ).fetchall()
+
+
+def toggle_favorite(user_id, product_id):
+    """Додає товар в обране або прибирає його. Повертає True, якщо товар тепер в обраному."""
+    if get_product(product_id) is None:
+        raise AccountError('Такого товару не існує.')
+    db = get_db()
+    with db:
+        removed = db.execute('DELETE FROM favorites WHERE user_id = ? AND product_id = ?',
+                             (user_id, product_id)).rowcount
+        if removed:
+            return False
+        db.execute('INSERT INTO favorites (user_id, product_id, created_at) VALUES (?, ?, ?)',
+                   (user_id, product_id, now()))
+        return True
+
+
+# ------------------------------------------------------------------- оцінки
+
+def has_purchased(user_id, product_id):
+    """Чи купував користувач цей товар (є не скасоване замовлення з ним)."""
+    return get_db().execute(
+        "SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id "
+        "WHERE o.user_id = ? AND oi.product_id = ? AND o.status != 'Скасовано' LIMIT 1",
+        (user_id, product_id),
+    ).fetchone() is not None
+
+
+def get_user_rating(user_id, product_id):
+    row = get_db().execute('SELECT stars FROM ratings WHERE user_id = ? AND product_id = ?',
+                           (user_id, product_id)).fetchone()
+    return row['stars'] if row else None
+
+
+def rate_product(user_id, product_id, stars):
+    """Зберігає оцінку 1–5 (повторна оцінка замінює попередню). Оцінювати можуть лише покупці товару."""
+    try:
+        stars = int(stars)
+    except (TypeError, ValueError):
+        raise AccountError('Оцінка має бути числом від 1 до 5.')
+    if not 1 <= stars <= 5:
+        raise AccountError('Оцінка має бути від 1 до 5.')
+    if get_product(product_id) is None:
+        raise AccountError('Такого товару не існує.')
+    if not has_purchased(user_id, product_id):
+        raise AccountError('Оцінити можна лише товар, який ви замовляли.')
+    db = get_db()
+    with db:
+        db.execute(
+            'INSERT INTO ratings (user_id, product_id, stars, created_at) VALUES (?, ?, ?, ?) '
+            'ON CONFLICT (user_id, product_id) DO UPDATE SET stars = excluded.stars, created_at = excluded.created_at',
+            (user_id, product_id, stars, now()),
+        )
+    return stars
+
+
+def get_rating_breakdown(product_id):
+    """Скільки оцінок кожної кількості зірок: {5: n, 4: n, ...}."""
+    counts = {s: 0 for s in range(5, 0, -1)}
+    for r in get_db().execute('SELECT stars, COUNT(*) AS n FROM ratings WHERE product_id = ? GROUP BY stars',
+                              (product_id,)):
+        counts[r['stars']] = r['n']
+    return counts
+
+
+# --------------------------------------------------- експорт і аналітика (адмін)
+
+def csv_safe(value):
+    """Захист від CSV-ін'єкції: Excel виконує комірки, що починаються з = + - @ як формули."""
+    text = '' if value is None else str(value)
+    return "'" + text if text[:1] in ('=', '+', '-', '@', '\t', '\r') else text
+
+
+def orders_csv_rows(status=None):
+    """Рядки для експорту замовлень у CSV (перший рядок — заголовки)."""
+    rows = [['№', 'Дата', 'Клієнт', 'Статус', 'Адреса', 'Промокод', 'Знижка, %', 'Сума, грн', 'Товари']]
+    for o in get_orders(status):
+        rows.append([o['id'], o['date'], csv_safe(o['username']), o['status'], csv_safe(o['address']),
+                     csv_safe(o['promo_code']), o['discount_percent'], f"{o['total_price']:.2f}",
+                     csv_safe(o['items'])])
+    return rows
+
+
+def get_sales_by_day(days=14):
+    """Виручка й кількість замовлень за кожну з останніх `days` днів (без скасованих), дні без продажів дають 0."""
+    from datetime import date, timedelta
+    start = date.today() - timedelta(days=days - 1)
+    found = {r['d']: r for r in get_db().execute(
+        "SELECT substr(date, 1, 10) AS d, COUNT(*) AS orders, SUM(total_price) AS revenue "
+        "FROM orders WHERE status != 'Скасовано' AND substr(date, 1, 10) >= ? GROUP BY d",
+        (start.isoformat(),))}
+    result = []
+    for i in range(days):
+        day = (start + timedelta(days=i)).isoformat()
+        row = found.get(day)
+        result.append({'date': day, 'orders': row['orders'] if row else 0,
+                       'revenue': round(row['revenue'], 2) if row else 0})
+    return result
+
+
+def get_status_counts():
+    """Кількість замовлень за статусами (у порядку ORDER_STATUSES, зокрема нулі)."""
+    found = {r['status']: r['n'] for r in get_db().execute('SELECT status, COUNT(*) AS n FROM orders GROUP BY status')}
+    return [{'status': s, 'count': found.get(s, 0)} for s in ORDER_STATUSES]
+
+
+def get_top_products(limit=5):
+    """Найпопулярніші товари за проданою кількістю (скасовані замовлення не рахуються)."""
+    return [dict(r) for r in get_db().execute(
+        "SELECT p.id, p.name, SUM(oi.quantity) AS quantity, SUM(oi.quantity * oi.unit_price) AS revenue "
+        "FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id "
+        "WHERE o.status != 'Скасовано' GROUP BY p.id ORDER BY quantity DESC, p.name LIMIT ?", (limit,))]

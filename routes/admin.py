@@ -1,8 +1,11 @@
 """Адмін-панель: замовлення, товари, ступені обсмаження (рівень 2), промокоди, відгуки, користувачі."""
+import csv
+import io
 import re
 import sqlite3
+from datetime import datetime
 
-from flask import (Blueprint, abort, flash, redirect, render_template,
+from flask import (Blueprint, Response, abort, flash, redirect, render_template,
                    request, session, url_for)
 
 import models
@@ -17,7 +20,12 @@ admin_bp.before_request(require_admin)
 
 @admin_bp.route('/')
 def dashboard():
-    return render_template('admin/dashboard.html', stats=models.get_stats(), orders=models.get_orders()[:5])
+    sales = models.get_sales_by_day(14)
+    return render_template('admin/dashboard.html', stats=models.get_stats(), orders=models.get_orders()[:5],
+                           sales=sales, max_revenue=max([d['revenue'] for d in sales] + [1]),
+                           status_counts=models.get_status_counts(),
+                           max_status=max([c['count'] for c in models.get_status_counts()] + [1]),
+                           top_products=models.get_top_products(5))
 
 
 # ------------------------------------------------------------ замовлення
@@ -31,21 +39,40 @@ def orders():
                            statuses=models.ORDER_STATUSES, current=status)
 
 
+@admin_bp.route('/orders/export.csv')
+def export_orders():
+    """Вивантаження замовлень у CSV (з урахуванням фільтра за статусом). UTF-8 з BOM, щоб Excel читав кирилицю."""
+    status = request.args.get('status', '')
+    if status not in models.ORDER_STATUSES:
+        status = ''
+    out = io.StringIO()
+    csv.writer(out, delimiter=';').writerows(models.orders_csv_rows(status or None))
+    filename = f'orders-{datetime.now():%Y-%m-%d}.csv'
+    return Response('\ufeff' + out.getvalue(), mimetype='text/csv; charset=utf-8',
+                    headers={'Content-Disposition': f'attachment; filename={filename}'})
+
+
 @admin_bp.route('/orders/<int:order_id>')
 def order_details(order_id):
     order, items = models.get_order_details(order_id)
     if order is None:
         abort(404)
-    return render_template('admin/order.html', order=order, items=items, statuses=models.ORDER_STATUSES)
 
+    return render_template(
+        'admin/order.html',
+        order=order,
+        items=items,
+        statuses=models.ORDER_STATUSES,
+        status_options=models.status_options(order['status'])
+    )
 
 @admin_bp.route('/orders/<int:order_id>/status', methods=['POST'])
 def update_order(order_id):
     try:
         models.update_order_status(order_id, request.form.get('status', ''))
         flash(f'Статус замовлення №{order_id} оновлено.', 'success')
-    except ValueError:
-        flash('Невідомий статус замовлення.', 'error')
+    except models.OrderStatusError as error:
+        flash(str(error) + '.', 'error')
     return redirect(request.form.get('back') or url_for('admin.order_details', order_id=order_id))
 
 

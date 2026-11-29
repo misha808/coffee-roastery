@@ -17,7 +17,7 @@ import models  # noqa: E402
 def reset_db():
     with app.app_context():
         db = models.get_db()
-        db.executescript('DROP TABLE IF EXISTS order_items; DROP TABLE IF EXISTS orders; DROP TABLE IF EXISTS feedback;'
+        db.executescript('DROP TABLE IF EXISTS ratings; DROP TABLE IF EXISTS favorites; DROP TABLE IF EXISTS order_items; DROP TABLE IF EXISTS orders; DROP TABLE IF EXISTS feedback;'
                          'DROP TABLE IF EXISTS promo_codes; DROP TABLE IF EXISTS products; DROP TABLE IF EXISTS roast_levels;'
                          'DROP TABLE IF EXISTS users;')
         models.init_db()
