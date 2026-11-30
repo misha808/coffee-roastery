@@ -54,3 +54,23 @@
 | **Наконечний Михайло** | `app.py` (`/health`, `DATABASE_PATH`, запуск), `requirements.txt`, `requirements-dev.txt`, `tests/test_health.py`, `scripts/backup_db.py`, `.github/workflows/tests.yml`, `.gitignore`, `README.md`, `TESTING.md`, `TEAM.md` |
 | **Бондар Роман** | `Dockerfile`, `.dockerignore` |
 | **Данильчук Олександр** | `compose.yaml`, `compose.dev.yaml`, `nginx.conf`, `.env.example`, `DOCKER.md` |
+
+
+# Лабораторна 09, крок 2: виправлення помилок і безпека
+
+| Учасник | Файли |
+|---------|-------|
+| **Бондар Роман** | `models.py` (таблиця переходів статусів), `routes/admin.py`, `routes/api/orders.py` |
+| **Наконечний Михайло** | `security.py`, `app.py`, `routes/auth.py`, `routes/api/auth.py`, `routes/api/common.py`, `tests/conftest.py`, `tests/test_security.py`, `CHANGELOG.md`, `README.md`, `TESTING.md`, `TEAM.md` |
+| **Данильчук Олександр** | 16 шаблонів (CSRF-токен у формах, `error.html`, статуси в адмінці), `compose.yaml`, `.env.example`, `DOCKER.md` |
+
+
+# Лабораторна 09, кроки 3–4: нові функції та інтерфейс
+
+| Учасник | Гілка | Файли |
+|---------|-------|-------|
+| **Бондар Роман** | `lab09-features-backend` | `models.py`, `routes/account.py`, `routes/__init__.py`, `routes/admin.py`, `tests/test_api.py` |
+| **Наконечний Михайло** | `lab09-ui-core` | `app.py`, `static/style.css`, `static/js/ui.js`, `templates/base.html`, `_icons.html`, `_macros.html`, `README.md`, `CHANGELOG.md`, `TEAM.md`, `docs/` |
+| **Данильчук Олександр** | `lab09-features-pages` | `templates/profile.html`, `favorites.html`, `product.html`, `orders.html`, `order_details.html`, `shop.html`, `home.html`, `admin/dashboard.html`, `admin/orders.html`, `tests/test_features.py` |
+
+Порядок злиття: Бондар Роман, потім Наконечний Михайло, потім Данильчук Олександр. Після кожного кроку набір тестів лишається зеленим.

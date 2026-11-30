@@ -1,3 +1,4 @@
+{% from '_icons.html' import icon, stars %}
 {# Спільні фрагменти для шаблонів #}
 
 {% macro status_badge(status) %}
@@ -8,12 +9,23 @@
 <li class="product" style="--c: {{ p.roast_color }}">
     <div class="bar"></div>
     <div class="body">
-        <h3>{{ p.name }}</h3>
+        <div class="title-row">
+            <h3><a href="{{ url_for('account.product', product_id=p.id) }}">{{ p.name }}</a></h3>
+            {% if username %}
+            {% set fav = p.id in favorite_ids %}
+            <form action="{{ url_for('account.toggle_favorite', product_id=p.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <button class="fav {{ 'on' if fav }}" type="submit" aria-pressed="{{ 'true' if fav else 'false' }}"
+                        aria-label="{{ 'Прибрати з обраного' if fav else 'Додати в обране' }}: {{ p.name }}" data-no-loading>{{ icon('heart', 20) }}</button>
+            </form>
+            {% endif %}
+        </div>
         <span class="meta"><span class="dot"></span>{{ p.roast_name }} обсмаження</span>
+        {{ stars(p.avg_rating, p.ratings_count) }}
         {% if p.description %}<p class="desc">{{ p.description }}</p>{% endif %}
         <div class="buy">
             <span class="price">{{ '%g'|format(p.price) }} грн <small>/ 250 г</small></span>
-            <form action="{{ url_for('shop.add_to_cart', product_id=p.id) }}" method="post">
+            <form action="{{ url_for('shop.add_to_cart', product_id=p.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="{{ next_url }}">
                 <button class="btn small" type="submit">У кошик</button>
             </form>
