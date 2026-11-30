@@ -9,19 +9,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
+{% from '_icons.html' import icon %}
 <body>
+    <a class="skip-link" href="#main">Перейти до змісту</a>
     <header class="top">
         <div class="wrap">
             <a class="brand" href="{{ url_for('home') }}">Roastery</a>
             <nav class="nav" aria-label="Основне меню">
-                <a href="{{ url_for('shop.shop') }}">Кава</a>
-                <a href="{{ url_for('feedback.feedback') }}">Відгуки</a>
-                <a href="{{ url_for('shop.cart') }}">Кошик{% if cart_count %} <span class="count">{{ cart_count }}</span>{% endif %}</a>
+                {% set ep = request.endpoint or '' %}
+                <a href="{{ url_for('shop.shop') }}" {% if ep == 'shop.shop' %}aria-current="page"{% endif %}>Кава</a>
+                <a href="{{ url_for('feedback.feedback') }}" {% if ep == 'feedback.feedback' %}aria-current="page"{% endif %}>Відгуки</a>
+                <a class="icon-link" href="{{ url_for('shop.cart') }}" {% if ep == 'shop.cart' %}aria-current="page"{% endif %}>{{ icon('cart') }}<span>Кошик</span>{% if cart_count %} <span class="count" aria-label="товарів: {{ cart_count }}">{{ cart_count }}</span>{% endif %}</a>
                 {% if username %}
-                    <a href="{{ url_for('shop.orders') }}">Мої замовлення</a>
-                    {% if is_admin %}<a href="{{ url_for('admin.dashboard') }}">Адмінка</a>{% endif %}
-                    <form action="{{ url_for('auth.logout') }}" method="post" class="nav-form">
-                        <span class="who">{{ username }}</span>
+                    <a class="icon-link" href="{{ url_for('account.favorites') }}" {% if ep == 'account.favorites' %}aria-current="page"{% endif %}>{{ icon('heart') }}<span>Обране</span>{% if favorite_ids %} <span class="count" aria-label="в обраному: {{ favorite_ids|length }}">{{ favorite_ids|length }}</span>{% endif %}</a>
+                    <a class="icon-link" href="{{ url_for('shop.orders') }}" {% if ep in ('shop.orders', 'shop.order_details') %}aria-current="page"{% endif %}>{{ icon('box') }}<span>Замовлення</span></a>
+                    {% if is_admin %}<a class="icon-link" href="{{ url_for('admin.dashboard') }}">{{ icon('chart') }}<span>Адмінка</span></a>{% endif %}
+                    <form action="{{ url_for('auth.logout') }}" method="post" class="nav-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <a class="icon-link who" href="{{ url_for('account.profile') }}" {% if ep == 'account.profile' %}aria-current="page"{% endif %}>{{ icon('user') }}<span>{{ username }}</span></a>
                         <button type="submit" class="link-btn">Вийти</button>
                     </form>
                 {% else %}
@@ -31,14 +35,20 @@
             </nav>
         </div>
     </header>
-    <main>
+    <main id="main" tabindex="-1">
+        {#- Повідомлення показуються як toast: працює й без JavaScript, а скрипт додає закриття й автозникання -#}
         {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}<div class="wrap">
-                {% for cat, msg in messages %}<div class="flash {{ cat }}" role="status">{{ msg }}</div>{% endfor %}
-            </div>{% endif %}
+            <div class="toasts" id="toasts" role="region" aria-label="Повідомлення">
+                {% for cat, msg in messages %}
+                <div class="toast {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">
+                    {{ icon('alert' if cat == 'error' else 'check', 20) }}<p>{{ msg }}</p>
+                </div>
+                {% endfor %}
+            </div>
         {% endwith %}
         {% block content %}{% endblock %}
     </main>
-    <footer class="wrap site-footer">Roastery — навчальний проєкт, лабораторна робота 04 · {{ current_year }}</footer>
+    <footer class="wrap site-footer">Roastery v1.0 — навчальний проєкт · {{ current_year }}</footer>
+    <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
 </body>
 </html>

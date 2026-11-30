@@ -6,10 +6,11 @@ from datetime import datetime
 from flasgger import Swagger
 from flask import Flask, render_template, request, session
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import models
-from security import init_app, csrf_token
-from routes import admin_bp, api_v1, api_v2, auth_bp, feedback_bp, shop_bp
+import security
+from routes import account_bp, admin_bp, api_v1, api_v2, auth_bp, feedback_bp, shop_bp
 from routes.api.common import ApiError, handle_api_error, handle_http_error, make_token
 from routes.api.docs import SWAGGER_CONFIG, SWAGGER_TEMPLATE
 
@@ -24,10 +25,16 @@ app.secret_key = os.environ.get('SECRET_KEY', 'dev-only-change-me')
 # Адміністратор, який створюється при першому запуску
 app.config['ADMIN_USERNAME'] = os.environ.get('ADMIN_USERNAME', 'admin')
 app.config['ADMIN_PASSWORD'] = os.environ.get('ADMIN_PASSWORD', 'admin123')
-app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
-init_app(app, debug=os.environ.get('FLASK_DEBUG', '1') == '1')
+# Cookie сесії недоступна для JavaScript (HttpOnly за замовчуванням) і не надсилається з чужих сайтів;
+# за HTTPS увімкніть COOKIE_SECURE=1, щоб cookie ходила лише захищеним каналом
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = os.environ.get('COOKIE_SECURE') == '1'
+if os.environ.get('BEHIND_PROXY') == '1':
+    # Застосунок стоїть за Nginx: справжню адресу клієнта беремо із заголовка X-Forwarded-For
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+# CSRF-токени, заголовки безпеки, попередження про слабку конфігурацію
+security.init_app(app, debug=os.environ.get('FLASK_DEBUG', '1') == '1')
 
 # Закриваємо з'єднання з БД після кожного запиту
 app.teardown_appcontext(models.close_db)
@@ -40,6 +47,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(feedback_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(shop_bp)
+app.register_blueprint(account_bp)
 app.register_blueprint(api_v1)  # REST API, версія 1: /api/v1/...
 app.register_blueprint(api_v2)  # REST API, версія 2: /api/v2/...
 
@@ -48,6 +56,10 @@ Swagger(app, config=SWAGGER_CONFIG, template=SWAGGER_TEMPLATE)
 
 # Помилки API віддаємо у форматі JSON
 app.register_error_handler(ApiError, handle_api_error)
+
+
+app.jinja_env.globals['status_options'] = models.status_options
+app.jinja_env.globals['cancellable'] = models.CLIENT_CANCELLABLE
 
 
 @app.template_filter('money')
@@ -73,8 +85,8 @@ def inject_globals():
         'cart_count': sum(session.get('cart', {}).values()),
         'is_admin': session.get('role') == 'admin',
         'username': session.get('username'),
-        'csrf_token': csrf_token,
-
+        # id товарів в «Обраному» поточного користувача (для сердечок на картках)
+        'favorite_ids': models.get_favorite_ids(session['user_id']) if 'user_id' in session else set(),
     }
 
 
@@ -111,7 +123,7 @@ def error_page(error):
     """Для адрес /api/... — JSON, для сайту — HTML-сторінка помилки."""
     if request.path.startswith('/api/'):
         return handle_http_error(error)
-    if error.code in (403, 404):
+    if error.code in (400, 403, 404, 429):
         return render_template('error.html', error=error), error.code
     return error
 

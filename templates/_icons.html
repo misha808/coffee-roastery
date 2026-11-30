@@ -1,0 +1,32 @@
+{# Набір іконок (SVG, без зовнішніх бібліотек). Використання: {{ icon('heart') }}.
+   Іконки декоративні (aria-hidden): смисл завжди дублюється текстом або aria-label кнопки. #}
+{% macro icon(name, size=18) %}
+<svg class="icon" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{%- if name == 'heart' -%}<path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.4 3.4 4.2 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/>
+{%- elif name == 'star' -%}<path d="M12 3.2l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.2 6.6 20.1l1-6.1L3.2 9.7l6.1-.9z"/>
+{%- elif name == 'cart' -%}<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6"/>
+{%- elif name == 'user' -%}<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>
+{%- elif name == 'box' -%}<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>
+{%- elif name == 'download' -%}<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>
+{%- elif name == 'check' -%}<path d="M4 12.5l5 5L20 6.5"/>
+{%- elif name == 'x' -%}<path d="M6 6l12 12M18 6L6 18"/>
+{%- elif name == 'alert' -%}<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>
+{%- elif name == 'info' -%}<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>
+{%- elif name == 'lock' -%}<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+{%- elif name == 'chart' -%}<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>
+{%- elif name == 'coffee' -%}<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+{# Зірки рейтингу: заповнена частина відповідає середній оцінці. #}
+{% macro stars(value, count=None) %}
+{%- if value is none -%}
+<span class="stars none">Оцінок ще немає</span>
+{%- else -%}
+<span class="stars" role="img" aria-label="Рейтинг {{ value }} з 5{% if count is not none %}, оцінок: {{ count }}{% endif %}">
+    {%- for i in range(1, 6) -%}<span class="star {{ 'on' if value >= i - 0.25 else ('half' if value >= i - 0.75 else '') }}">{{ icon('star', 16) }}</span>{%- endfor -%}
+    <span class="stars-text">{{ value }}{% if count is not none %} <small>({{ count }})</small>{% endif %}</span>
+</span>
+{%- endif -%}
+{% endmacro %}
