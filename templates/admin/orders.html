@@ -1,8 +1,10 @@
 {% extends 'admin/_layout.html' %}
 {% from '_macros.html' import status_badge %}
+{% from '_icons.html' import icon %}
 {% set active = 'orders' %}
 {% block title %}Замовлення — Адмін-панель{% endblock %}
 {% block heading %}Замовлення{% endblock %}
+{% block actions %}<a class="btn ghost small icon-link" href="{{ url_for('admin.export_orders', status=current) if current else url_for('admin.export_orders') }}" download>{{ icon('download') }}<span>Експорт у CSV{% if current %} ({{ current }}){% endif %}</span></a>{% endblock %}
 {% block body %}
 <nav class="chips" aria-label="Фільтр за статусом">
     <a href="{{ url_for('admin.orders') }}" class="{{ 'current' if not current }}">Усі</a>
@@ -18,12 +20,13 @@
             <td>#{{ o.id }}</td><td>{{ o.username }}</td><td class="muted">{{ o['items'] }}</td>
             <td class="num">{{ o.total_price|money }}</td>
             <td>
-                <form class="inline" action="{{ url_for('admin.update_order', order_id=o.id) }}" method="post">
+                <form class="inline" action="{{ url_for('admin.update_order', order_id=o.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                    <select name="status" aria-label="Статус замовлення №{{ o.id }}">
-                        {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if o.status == s }}>{{ s }}</option>{% endfor %}
+                    {% set options = status_options(o.status) %}
+                    <select name="status" aria-label="Статус замовлення №{{ o.id }}" {{ 'disabled' if options|length == 1 }}>
+                        {% for s in options %}<option value="{{ s }}" {{ 'selected' if o.status == s }}>{{ s }}</option>{% endfor %}
                     </select>
-                    <button class="btn small" type="submit">Зберегти</button>
+                    <button class="btn small" type="submit" {{ 'disabled' if options|length == 1 }}>Зберегти</button>
                 </form>
             </td>
             <td class="num"><a href="{{ url_for('admin.order_details', order_id=o.id) }}">Деталі</a></td>

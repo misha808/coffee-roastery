@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import product_card with context %}
+{% block title %}Обране — Roastery{% endblock %}
+{% block content %}
+<div class="wrap">
+    <h1 class="page-title">Обране</h1>
+    {% if products %}
+    <ul class="grid">{% for p in products %}{{ product_card(p, request.path) }}{% endfor %}</ul>
+    {% else %}
+    <div class="empty">В обраному поки порожньо. Натисніть сердечко на картці кави в <a href="{{ url_for('shop.shop') }}">каталозі</a>, щоб зберегти її тут.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,5 +1,6 @@
 {% extends 'admin/_layout.html' %}
 {% from '_macros.html' import status_badge %}
+{% from '_icons.html' import icon %}
 {% set active = 'dashboard' %}
 {% block title %}Адмін-панель — Roastery{% endblock %}
 {% block body %}
@@ -10,6 +11,43 @@
     <div><b>{{ stats.products }}</b><span>товарів</span></div>
     <div><b>{{ stats.users }}</b><span>користувачів</span></div>
     <div><b>{{ stats.feedback }}</b><span>відгуків</span></div>
+</div>
+<div class="charts">
+<section class="panel chart" aria-labelledby="c-sales">
+    <h2 id="c-sales">Виручка за 14 днів</h2>
+    <ol class="columns" aria-label="Виручка за днями, грн">
+        {% for d in sales %}
+        <li title="{{ d.date }}: {{ d.revenue|money }}, замовлень: {{ d.orders }}">
+            <span class="col-val">{% if d.revenue %}{{ '%g'|format(d.revenue) }}{% endif %}</span>
+            <span class="col" style="height: {{ (d.revenue * 100 / max_revenue)|round|int if d.revenue else 0 }}%"></span>
+            <span class="col-label">{{ d.date[8:] }}.{{ d.date[5:7] }}</span>
+            <span class="visually-hidden">{{ d.date }}: {{ d.revenue|money }}, замовлень: {{ d.orders }}</span>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+<section class="panel chart" aria-labelledby="c-status">
+    <h2 id="c-status">Замовлення за статусами</h2>
+    <ul class="hbars">
+        {% for c in status_counts %}
+        <li><span class="hb-label">{{ c.status }}</span>
+            <span class="meter" aria-hidden="true"><i style="width: {{ (c.count * 100 / max_status)|round|int }}%"></i></span>
+            <span class="num">{{ c.count }}</span></li>
+        {% endfor %}
+    </ul>
+</section>
+<section class="panel chart" aria-labelledby="c-top">
+    <h2 id="c-top">Найпопулярніша кава</h2>
+    {% if top_products %}
+    <ol class="hbars">
+        {% for t in top_products %}
+        <li><span class="hb-label">{{ t.name }}</span>
+            <span class="meter" aria-hidden="true"><i style="width: {{ (t.quantity * 100 / top_products[0].quantity)|round|int }}%"></i></span>
+            <span class="num">{{ t.quantity }} шт.</span></li>
+        {% endfor %}
+    </ol>
+    {% else %}<p class="muted">Продажів поки немає.</p>{% endif %}
+</section>
 </div>
 <section class="panel">
     <h2>Останні замовлення</h2>
