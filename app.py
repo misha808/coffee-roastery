@@ -8,6 +8,7 @@ from flask import Flask, render_template, request, session
 from werkzeug.exceptions import HTTPException
 
 import models
+from security import init_app, csrf_token
 from routes import admin_bp, api_v1, api_v2, auth_bp, feedback_bp, shop_bp
 from routes.api.common import ApiError, handle_api_error, handle_http_error, make_token
 from routes.api.docs import SWAGGER_CONFIG, SWAGGER_TEMPLATE
@@ -23,6 +24,10 @@ app.secret_key = os.environ.get('SECRET_KEY', 'dev-only-change-me')
 # Адміністратор, який створюється при першому запуску
 app.config['ADMIN_USERNAME'] = os.environ.get('ADMIN_USERNAME', 'admin')
 app.config['ADMIN_PASSWORD'] = os.environ.get('ADMIN_PASSWORD', 'admin123')
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+init_app(app, debug=os.environ.get('FLASK_DEBUG', '1') == '1')
 
 # Закриваємо з'єднання з БД після кожного запиту
 app.teardown_appcontext(models.close_db)
@@ -68,6 +73,8 @@ def inject_globals():
         'cart_count': sum(session.get('cart', {}).values()),
         'is_admin': session.get('role') == 'admin',
         'username': session.get('username'),
+        'csrf_token': csrf_token,
+
     }
 
 
