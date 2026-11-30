@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import product_card, roast_scale %}
+{% from '_macros.html' import product_card, roast_scale with context %}
 {% block title %}Каталог — Roastery{% endblock %}
 {% block content %}
 <div class="wrap">
@@ -7,7 +7,6 @@
     {{ roast_scale(roasts, roast_id) }}
 
     <form class="toolbar" method="get" action="{{ url_for('shop.shop') }}">
-     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="grow"><label for="q">Пошук</label>
             <input id="q" type="search" name="q" value="{{ q }}" placeholder="Назва або смак: шоколад, цитрус…"></div>
         <div><label for="roast">Обсмаження</label>
@@ -21,6 +20,7 @@
                 <option value="price_asc" {{ 'selected' if sort == 'price_asc' }}>Від дешевших</option>
                 <option value="price_desc" {{ 'selected' if sort == 'price_desc' }}>Від дорожчих</option>
                 <option value="name" {{ 'selected' if sort == 'name' }}>За назвою</option>
+                <option value="rating" {{ 'selected' if sort == 'rating' }}>За рейтингом</option>
             </select></div>
         <button class="btn" type="submit">Знайти</button>
         {% if q or roast_id or sort != 'new' %}<a class="btn ghost" href="{{ url_for('shop.shop') }}">Скинути</a>{% endif %}

@@ -12,7 +12,14 @@
         <tr>
             <td>#{{ o.id }}</td><td>{{ o.date[:10] }}</td><td class="muted">{{ o['items'] }}</td>
             <td class="num">{{ o.total_price|money }}</td><td>{{ status_badge(o.status) }}</td>
-            <td class="num"><a href="{{ url_for('shop.order_details', order_id=o.id) }}">Деталі</a></td>
+            <td class="num actions"><a href="{{ url_for('shop.order_details', order_id=o.id) }}">Деталі</a>
+                {% if o.status in cancellable %}
+                <form class="inline" action="{{ url_for('account.cancel_order', order_id=o.id) }}" method="post" data-confirm="Скасувати замовлення №{{ o.id }}? Цю дію не можна відмінити.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn danger" type="submit">Скасувати</button>
+                </form>
+                {% endif %}
+            </td>
         </tr>
         {% endfor %}
         </tbody>

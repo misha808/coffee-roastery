@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon, stars %}
+{% block title %}{{ p.name }} — Roastery{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+    <p class="crumbs"><a href="{{ url_for('shop.shop') }}">← Каталог</a></p>
+    <article class="panel product-page" style="--c: {{ p.roast_color }}">
+        <h1 class="page-title">{{ p.name }}</h1>
+        <p class="meta muted"><span class="dot"></span>{{ p.roast_name }} обсмаження</p>
+        {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+        <p class="price">{{ '%g'|format(p.price) }} грн <small>/ 250 г</small></p>
+        <div class="row-actions">
+            <form action="{{ url_for('shop.add_to_cart', product_id=p.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button class="btn icon-link" type="submit">{{ icon('cart') }}<span>У кошик</span></button>
+            </form>
+            {% if username %}
+            {% set fav = p.id in favorite_ids %}
+            <form action="{{ url_for('account.toggle_favorite', product_id=p.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button class="btn ghost icon-link {{ 'fav on' if fav else 'fav' }}" type="submit" aria-pressed="{{ 'true' if fav else 'false' }}">{{ icon('heart') }}<span>{{ 'В обраному' if fav else 'В обране' }}</span></button>
+            </form>
+            {% endif %}
+        </div>
+    </article>
+
+    <section class="panel" aria-labelledby="rating-title">
+        <h2 id="rating-title">Оцінки покупців</h2>
+        {% if p.ratings_count %}
+        <div class="rating-summary">
+            <div class="rating-big"><b>{{ p.avg_rating }}</b><span class="muted">з 5</span>{{ stars(p.avg_rating) }}<span class="muted">{{ p.ratings_count }} оцінок</span></div>
+            <ul class="breakdown" aria-label="Розподіл оцінок">
+                {% for s, n in breakdown.items() %}
+                <li><span>{{ s }} {{ icon('star', 14) }}</span>
+                    <span class="meter" aria-hidden="true"><i style="width: {{ (n * 100 / p.ratings_count)|round|int }}%"></i></span>
+                    <span class="num">{{ n }}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% else %}
+        <p class="muted">Цей сорт ще ніхто не оцінив.</p>
+        {% endif %}
+
+        {% if not username %}
+        <p class="hint"><a href="{{ url_for('auth.login', next=request.path) }}">Увійдіть</a>, щоб оцінити товар.</p>
+        {% elif can_rate %}
+        <form class="rate-form" action="{{ url_for('account.rate', product_id=p.id) }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <fieldset>
+                <legend>{{ 'Змінити вашу оцінку' if my_rating else 'Ваша оцінка' }}</legend>
+                <div class="star-input">
+                    {% for i in range(5, 0, -1) %}
+                    <input type="radio" id="star{{ i }}" name="stars" value="{{ i }}" {{ 'checked' if my_rating == i }} required>
+                    <label for="star{{ i }}" title="{{ i }} з 5"><span class="visually-hidden">{{ i }} з 5</span>{{ icon('star', 28) }}</label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <button class="btn small" type="submit">Зберегти оцінку</button>
+        </form>
+        {% else %}
+        <p class="hint">Оцінити сорт можна після замовлення.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
